@@ -175,5 +175,17 @@ export const SPECIES: Record<SpeciesName, Species> = {
     { 1: r` _/({E}  {E})\_`, 2: r` \| \~~/ |/`, 3: r`   (::::)` },
     { 2: r` /| \~~/*~*` },
   ),
+  knight: draw(
+    'knight cat',
+    '+({E}w{E})',
+    r`
+ ^ /\_n_/\
+ |(  {E}w{E}  )
+ | \_===_/
+-+-@[###]\
+ ! (_/ \_)`,
+    { 0: r` * /\_n_/\ ` },
+    { 0: r` | /\_n_/\ `, 2: r`-+-\_===_/`, 3: r` !-@[###]\ `, 4: r`   (_/ \_)` },
+  ),
 }
 export const SPECIES_NAMES = Object.keys(SPECIES) as SpeciesName[]

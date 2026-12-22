@@ -1,6 +1,6 @@
 # better-buddy
 
-A mod for Claude Code that restyles your `/buddy` pet. Pick one of twelve pets and ten rarities, make it shiny, give it your own colour and name, or roll for luck.
+A mod for Claude Code that restyles your `/buddy` pet. Pick one of thirteen pets and ten rarities, make it shiny, give it your own colour and name, or roll for luck.
 
 Your buddy stays your buddy: it keeps its animations, its reactions to clicks and what it says. Only its looks change, and only on your screen. `/buddy` still shows the one you hatched. When there is no buddy to dress (out of season, or turned off), a pet of the mod's own stands in; it reacts to clicks but does not talk.
 
@@ -60,6 +60,13 @@ In the terminal, buddies need fullscreen mode: run `/tui fullscreen`.
    ( vv )         (   )( (        /     \ )      \/(::::)\/
    (")(")_,        "" '---'       \_|_|_/_/        ^^  ^^\>
     lynx          squirrel           cat           dragon
+
+ ^ /\_n_/\
+ |(  owo  )
+ | \_===_/
+-+-@[###]\
+ ! (_/ \_)
+   knight
 ```
 
 ## Rarities

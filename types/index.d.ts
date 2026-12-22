@@ -23,6 +23,7 @@ export type SpeciesName =
   | 'squirrel'
   | 'cat'
   | 'dragon'
+  | 'knight'
 
 /** What null leaves as the buddy's own. */
 export type Config = {
