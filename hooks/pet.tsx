@@ -42,13 +42,11 @@ const Pet: ClientModule<PetProps, State> = ({ name, color, frames, eye: own }, s
   const eye = dizzy > 0 ? '@' : happy > 0 ? '^' : isBlinking ? '-' : own
   const hearts = happy % 600 < 300 ? '♥   ♥' : ' ♥ ♥ '
   const frame = frames[DANCE[Math.floor(elapsed / 500) % DANCE.length] ?? 0] ?? frames[0] ?? []
-  // The first row is a hat's: the hearts take it.
-  const rows = frame.slice(1)
 
   return (
     <Box flexDirection="column" alignItems="center">
       <Text color="error">{happy > 0 ? hearts : ' '}</Text>
-      {rows.map(row => (
+      {frame.map(row => (
         <Text color={color}>{row.replaceAll('{E}', eye)}</Text>
       ))}
       <Text color={color}>{name}</Text>

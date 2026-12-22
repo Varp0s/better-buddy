@@ -1,6 +1,6 @@
 {
   "name": "better-buddy",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Restyle your Claude Code buddy: twelve pets, ten rarities, shiny, its colour and its name. It keeps talking as before",
   "license": "MIT",
   "types": "./types/index.d.ts"

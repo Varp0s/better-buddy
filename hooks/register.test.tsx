@@ -116,7 +116,7 @@ test('the card previews what is picked', async ($, on) => {
     await ui.press({ key: 'rarity-mythic' })
     await ui.advance(100)
     const drawn = (await ui.findAll({ type: 'Text', in: 'preview' })).map(text => text.text)
-    expect(drawn.join('\n')).toContain('( <> )')
+    expect(drawn.join('\n')).toContain('\\ <> /')
     expect(await ui.find({ type: 'Text', text: 'mythic penguin' })).not.toBe(undefined)
     await ui.unmount()
   }

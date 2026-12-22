@@ -6,10 +6,11 @@ Your buddy stays your buddy: it keeps its animations, its reactions to clicks an
 
 ```
 ╭──────────────────────────────────────────────╮
-│ ✧   ____       ★★★★★★★                       │
-│    /·  ·\      Gobby                         │
-│   /( <> )\     shiny celestial penguin       │
-│    (_)(_)                                    │
+│       .--.      ★★★★★★★                      │
+│ ✧    /·  ·\     Gobby                        │
+│      \ <> /     shiny celestial penguin      │
+│     /(~~~~)\                                 │
+│      'm--m'                                  │
 ╰──────────────────────────────────────────────╯
 [ yours ] [ snowman ] [ ✓ penguin ] [ owl ] ...
 ```
@@ -36,20 +37,29 @@ In the terminal, buddies need fullscreen mode: run `/tui fullscreen`.
 
 ## Pets
 
-`yours` keeps the one you hatched. The others, drawn for this mod:
+`yours` keeps the one you hatched, in its own drawing. The others are drawn for this mod, each with three frames:
 
 ```
-    _[]_        ____       {\__/}      |\__/|      \_|    |_/     __
-   ( oo )      /o  o\      (o  o)      /o  o\        (o  o)     <(o )
-  \( :: )/    /( <> )\    //)vv(\\    <_ .. _>       | ,, |       ||___,
-   (____)      (_)(_)      -"--"-      \__/~~~       \__/        (____/
-  snowman     penguin       owl          fox         moose        goose
+     __             .--.           /\__/\         |\   /|
+   _[__]_          /o  o\         ( o  o )        | \_/ |
+   ( oo )          \ <> /         (  \/  )        \ o o /
+ -<( :: )>-       /(~~~~)\        /(::::)\         \ . /_.~.
+   (____)          'm--m'           "  "            "\_(___)
+   snowman         penguin           owl             fox
 
- (\.~~~~./)    .--.       ',__,'      ,_,  __        /\_/\       ^_/\_^
-   {o  o}     ( oo )       ( oo )    (o.o)(  )      ( o.o )     /o    o\
-  /{ (..) }\  /=..=\__    =( YY )=    />o\ ) )     /( " )\     \ .~~. /
-   "    "    (__/\___>>    (")(")    (__)_/_/       (_|_)__/    \vvvv/~~>
-    yak         seal        lynx      squirrel        cat         dragon
+ |_|_  _|_|         __           (__    __)
+  ~( oo )~        <(o )            \~~~~/           .--.
+    |  |            \ \___,       {{o  o}}         / oo \
+   (.  .)           ( '== )       {{ .. }}        (= ww =)__
+    '--'             "LL-"        /|/||\|\        (/____\_/<
+    moose           goose            yak            seal
+
+   ,    ,          ,,   .-.        /\_/\           /\  /\
+   |\__/|         (o.o)(   )      ( o.o )         /(o  o)\
+  =( oo )=         >@  )  /        ) - (         /| \~~/ |\
+   ( vv )         (   )( (        /     \ )      \/(::::)\/
+   (")(")_,        "" '---'       \_|_|_/_/        ^^  ^^\>
+    lynx          squirrel           cat           dragon
 ```
 
 ## Rarities

@@ -18,8 +18,8 @@ const CARD = 'better-buddy'
 const MOST_NAME = 24
 const CARD_COLUMNS = 48
 const CARD_ROWS = 28
-/** Its hearts, four rows of it, and its name. */
-const PET = { columns: 13, rows: 6 }
+/** A column for the glint, then the pet; its hearts, five rows of it, and its name. */
+const PET = { columns: 14, rows: 7 }
 const HELP = `/pet                 see it, and pick a pet, a rarity, shiny, on or off
 /pet species <name>  or: /pet species auto
 /pet list            every rarity, its stars and its chance
@@ -217,7 +217,7 @@ export const register: Register = on => {
       if (e.surface !== 'terminal' && e.surface !== 'desktop') {
         return (
           <Box mono flexDirection="column">
-            {(shape.frames[0] ?? []).slice(1).map(row => (
+            {(shape.frames[0] ?? []).map(row => (
               <Text color={color}>{row.replaceAll('{E}', eye)}</Text>
             ))}
           </Box>
@@ -234,7 +234,7 @@ export const register: Register = on => {
             height={PET.rows}
           />
           {effect && (
-            <Box position="absolute" top={1} left={0} width={1} height={1}>
+            <Box position="absolute" top={2} left={0} width={1} height={1}>
               <Client key="preview-effect" module="./effect.tsx" props={effect} width={1} height={1} />
             </Box>
           )}
