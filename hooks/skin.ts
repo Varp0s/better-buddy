@@ -94,8 +94,7 @@ export function dressTree(tree: RenderElement, config: Config): RenderElement {
 }
 
 /**
- * The buddy's cell with `pet` in place of its sprite and its bubble moved left of it, or
- * undefined where the cell is not built as this mod knows it.
+ * The buddy's cell with `pet` in place of its sprite, or undefined where the cell is not built as this mod knows it.
  */
 export function replaceSprite(
   tree: RenderElement,
@@ -110,13 +109,8 @@ export function replaceSprite(
       isReplaced = true
       return pet
     }
-    const { position, anchor, right } = (node.props ?? {}) as Record<string, unknown>
-    if (position !== 'absolute') return node
-    if (anchor === 'above') {
-      return { ...node, props: { ...node.props, right: columns + (typeof right === 'number' ? right : 0) } }
-    }
     // The sprite's own Box is cut to the sprite's place: the pet brings its own.
-    if (buddyIn(node as RenderElement, 'sprite')) {
+    if (node.props?.position === 'absolute' && buddyIn(node as RenderElement, 'sprite')) {
       isReplaced = true
       return pet
     }
@@ -125,6 +119,17 @@ export function replaceSprite(
   return isReplaced
     ? ({ ...root, props: { ...root.props, width: columns }, children } as RenderElement)
     : undefined
+}
+
+/** Whether the tree has a bubble with words in it. */
+export function isTalking(tree: RenderElement): boolean {
+  let isFound = false
+  mapTree(tree, node => {
+    const part = partOf(node)
+    if (part?.kind === 'bubble' && part.line) isFound = true
+    return node
+  })
+  return isFound
 }
 
 /** The buddy that the tree draws as `kind`, if it does. */

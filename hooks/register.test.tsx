@@ -4,7 +4,7 @@ import type { Engine } from 'claude-code/testing'
 
 import { roll } from './rarities'
 import { KNIGHT } from './knight-art'
-import { dressTree, replaceSprite } from './skin'
+import { dressTree, isTalking, replaceSprite } from './skin'
 import { SPECIES, SPECIES_NAMES } from './species'
 
 const CELL = { component: 'BesidePrompt' } as const
@@ -78,6 +78,8 @@ test('dresses the built-in buddy and leaves its words alone', () => {
   expect(dressed).toContain('"rarity":{"name":"legendary","stars":5,"color":"warning"}')
   expect(dressed).toContain('"isShiny":true')
   expect(dressed).toContain('"line":"hi"')
+  expect(isTalking(tree)).toBe(true)
+  expect(isTalking(JSON.parse(JSON.stringify(tree).replace('"hi"', 'null')))).toBe(false)
   expect(dressed).not.toContain('common')
   expect(dressTree(tree, { ...config, rarity: null, isShiny: null })).toEqual(tree)
   expect(JSON.stringify(dressTree(tree, { ...config, species: 'owl' }))).not.toContain('old')
@@ -87,7 +89,7 @@ test('dresses the built-in buddy and leaves its words alone', () => {
   expect(dressTree(unknown, { ...config, species: 'owl' })).toEqual(unknown)
 })
 
-test('the knight takes the place of the sprite and its bubble moves aside', () => {
+test('the knight takes the place of the sprite and its bubble stays', () => {
   const buddy = { name: 'Gobby', rarity: { color: 'inactive' }, species: { name: 'x', frames: [['x']] } }
   const part = (kind: string) => ({ type: 'Client', props: { key: kind, props: { kind, buddy } } })
   const box = (props: object, ...children: unknown[]) => ({ type: 'Box', props, children })
@@ -101,7 +103,7 @@ test('the knight takes the place of the sprite and its bubble moves aside', () =
     box(
       { width: 24, height: 5 },
       pet,
-      box({ position: 'absolute', anchor: 'above', right: 25 }, part('bubble')),
+      box({ position: 'absolute', anchor: 'above', right: 1 }, part('bubble')),
     ),
   )
   expect(replaceSprite(pet, pet, 24)).toBe(undefined)

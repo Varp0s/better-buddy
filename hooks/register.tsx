@@ -4,7 +4,7 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { Config, RarityName, SpeciesName } from '../types'
 import { chanceOf, RARITIES, RARITY_NAMES, roll, SHINY_EFFECT } from './rarities'
 import { KNIGHT } from './knight-art'
-import { BUDDY, type Buddy, buddyIn, dressTree, replaceSprite } from './skin'
+import { BUDDY, type Buddy, buddyIn, dressTree, isTalking, replaceSprite } from './skin'
 import { SPECIES, SPECIES_NAMES } from './species'
 
 const DEFAULTS: Config = {
@@ -154,18 +154,22 @@ export const register: Register = on => {
       buddy && pet.species === 'knight' && knightFor(e.props.maxColumns, e.props.floatRows, hasBand)
     if (knight) {
       const { Box, Client } = $.ui.resolve(e)
-      const { size, columns, rows } = knight
+      const { columns } = knight
+      // The bubble stands right above the prompt, where a taller knight's head would be.
+      const { size, rows, ...drawn } = isTalking(tree)
+        ? (knightFor(e.props.maxColumns, e.props.floatRows, true) ?? knight)
+        : knight
       const name = pet.name ?? buddy.name ?? ''
       const color = pet.color ?? RARITIES[pet.rarity ?? 'common'].color
       const effect = effectOf(pet, pet.isShiny ?? buddy.isShiny === true)
       const big = replaceSprite(
         dressed,
-        <Box position="absolute" bottom={0} left={0} width={columns} height={rows}>
+        <Box position="absolute" bottom={0} right={0} width={drawn.columns} height={rows}>
           <Client
             key="buddy-knight"
             module="./knight.tsx"
             props={{ name, color, size }}
-            width={columns}
+            width={drawn.columns}
             height={rows}
           />
           {effect && (
