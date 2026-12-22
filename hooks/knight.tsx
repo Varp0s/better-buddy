@@ -22,19 +22,19 @@ function poseAt({ elapsed, happy, dizzy }: State): Pose {
   return elapsed % BLINK_EVERY_MS >= BLINK_EVERY_MS - 200 ? 'blink' : 'still'
 }
 
-/** A row cut where its colour changes. */
-function runsOf(dots: string, colors: string): { text: string; key: string }[] {
+/** A row cut where its colours change; `key` is the front's and the back's. */
+function runsOf(blocks: string, colors = '', backs = ''): { text: string; key: string }[] {
   const runs: { text: string; key: string }[] = []
-  for (const [index, dot] of [...dots].entries()) {
-    const key = colors[index] ?? ' '
+  for (const [index, block] of [...blocks].entries()) {
+    const key = `${colors[index] ?? ' '}${backs[index] ?? ' '}`
     const last = runs.at(-1)
-    if (last?.key === key) last.text += dot
-    else runs.push({ text: dot, key })
+    if (last?.key === key) last.text += block
+    else runs.push({ text: block, key })
   }
   return runs
 }
 
-/** The knight cat in coloured dots, and its name where there is a row left for it. */
+/** The knight cat in coloured blocks, and its name where there is a row left for it. */
 const Knight: ClientModule<KnightProps, State> = ({ name, color, size }, surface) => {
   const { Box, Text } = surface.elements
   if (surface.state === undefined) {
@@ -62,15 +62,17 @@ const Knight: ClientModule<KnightProps, State> = ({ name, color, size }, surface
   const state = surface.state ?? { elapsed: 0, happy: 0, dizzy: 0 }
   const art = KNIGHT[size]
   if (!art) return <Text> </Text>
-  const { dots, colors } = art.poses[poseAt(state)]
+  const { blocks, colors, backs } = art.poses[poseAt(state)]
   const isBeat = state.happy % 600 < 300
 
   return (
     <Box flexDirection="column" alignItems="center">
-      {dots.map((row, index) => (
+      {blocks.map((row, index) => (
         <Text>
-          {runsOf(row, colors[index] ?? '').map(({ text, key }) => (
-            <Text color={COLORS[key]}>{text}</Text>
+          {runsOf(row, colors[index], backs[index]).map(({ text, key }) => (
+            <Text color={COLORS[key[0] ?? '']} backgroundColor={COLORS[key[1] ?? '']}>
+              {text}
+            </Text>
           ))}
         </Text>
       ))}

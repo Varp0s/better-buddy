@@ -108,9 +108,9 @@ test('the knight takes the place of the sprite and its bubble stays', () => {
   )
   expect(replaceSprite(pet, pet, 24)).toBe(undefined)
   for (const { columns, rows, poses } of KNIGHT) {
-    for (const { dots, colors } of Object.values(poses)) {
-      expect([dots.length, colors.length]).toEqual([rows, rows])
-      expect(new Set([...dots, ...colors].map(row => row.length))).toEqual(new Set([columns]))
+    for (const { blocks, colors, backs } of Object.values(poses)) {
+      expect([blocks.length, colors.length, backs.length]).toEqual([rows, rows, rows])
+      expect(new Set([...blocks, ...colors, ...backs].map(row => row.length))).toEqual(new Set([columns]))
     }
   }
 })

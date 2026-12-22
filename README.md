@@ -62,7 +62,7 @@ In the terminal, buddies need fullscreen mode: run `/tui fullscreen`.
     lynx          squirrel           cat           dragon
 ```
 
-The thirteenth, `knight`, is a cat in armour with a long sword and a mushroom on its head. It is drawn in full colour with braille dots, so it keeps its own colours and a rarity colours its name:
+The thirteenth, `knight`, is a cat in armour with a long sword and a mushroom on its head. It is drawn in full colour with block characters, so it keeps its own colours and a rarity colours its name:
 
 ![The knight cat](art/knight.png)
 

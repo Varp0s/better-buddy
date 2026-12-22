@@ -1,4 +1,4 @@
-"""Paints the knight cat and writes it as braille dots to hooks/knight-art.ts.
+"""Paints the knight cat and writes it as block characters to hooks/knight-art.ts.
 
 Run: uv run --with pillow --with numpy python art/knight.py
 """
@@ -28,10 +28,10 @@ def cut(mask): # leaves no dots: outlines and eyes
     global al; al=al*(1-mask)
 def ring(cx,cy,rx,ry,g=9,rot=0): cut(ell(cx,cy,rx+g,ry+g,rot)[2])
 painted={}
-def paint(pose,top):
+def paint(pose):
     global img,al
-    if (pose,top) in painted:
-        img,al=painted[pose,top]
+    if pose in painted:
+        img,al=painted[pose]
         return
     img=np.zeros((H,W,3)); al=np.zeros((H,W))
     D,Lt=(70,80,98),(246,250,255)
@@ -60,22 +60,9 @@ def paint(pose,top):
         for y in(262,288): put(poly([(265+s*130,y-7),(265+s*96,y),(265+s*130,y+7)])*al,np.array((168,104,58)))
     # muzzle, eyes, nose, mouth
     ball(243,300,38,30,(225,190,155),(255,250,240)); ball(287,300,38,30,(225,190,155),(255,250,240))
-    for x in(205,325):
-        if pose=='blink': cut(((abs(yy-256)<9)&(abs(xx-x)<27)).astype(float))
-        elif pose=='happy': cut(((abs(yy-236-abs(xx-x)*.95)<13)&(abs(xx-x)<30)).astype(float))
-        elif pose=='dizzy': cut(((abs(abs(yy-250)-abs(xx-x))<10)&(abs(xx-x)<28)).astype(float))
-        else: cut(ell(x,250,26,31)[2]); put(ell(x-8,238,9,9)[2],np.array((255,255,255)))
-    put(poly([(250,276),(280,276),(265,293)]),np.array((226,96,104)))
-    cut(((abs(xx-265)<4)&(yy>293)&(yy<306)).astype(float))
-    for s in(-1,1):
-        r=np.hypot(xx-265-s*15,yy-304); cut(((abs(r-15)<4)&(yy>304)).astype(float))
-    # mushroom
-    ring(265,140,42,28,5); put(ell(265,158,17,20)[2],np.array((255,240,220)))
-    u,v,m=ell(265,142,42,34); put(m*(yy<148),np.array((238,72,84))); 
-    for x,y in((246,132),(268,120),(286,136)): put(ell(x,y,7,6)[2],np.array((255,245,240)))
     # sword
     dy=0 if pose=='raised' else 22
-    tip=max(8+dy,top+dy)
+    tip=8+dy
     def sword():
         b=[(78,tip),(98,tip+36),(98,392+dy),(58,392+dy),(58,tip+36)]; m=poly(b)
         big=np.asarray(Image.fromarray((m*255).astype('uint8')).filter(ImageFilter.MaxFilter(19)),float)/255; cut(big)
@@ -88,44 +75,112 @@ def paint(pose,top):
     put(poly([(66,412+dy),(90,412+dy),(90,490+dy),(66,490+dy)]),np.array((150,92,52)))
     put(ell(78,498+dy,17,15)[2],np.array((250,196,60)))
     ring(84,442+dy,27,22,5); ball(84,442+dy,27,22,(190,130,84),(255,228,190))
-    painted[pose,top]=img,al
-def cells(cols,rows,top):
-    w,h=cols*2,rows*4
-    A=np.asarray(Image.fromarray((al[top:]*255).astype('uint8')).resize((w,h),Image.BOX),float)/255
-    P=np.dstack([np.asarray(Image.fromarray(np.clip(img[top:,:,i]*al[top:],0,255).astype('uint8')).resize((w,h),Image.BOX),float) for i in range(3)])/np.maximum(A,.01)[...,None]
-    return A>.5,np.clip(P,0,255)
+    painted[pose]=img,al
+INK=np.array((26,20,22.))
+def shrink(pose,cols,rows):
+    """The painting at two by two pixels a cell: which are drawn, and their colours."""
+    paint(pose); w,h=cols*2,rows*2
+    m=Image.fromarray((al*255).astype('uint8')).filter(ImageFilter.MaxFilter(31)).filter(ImageFilter.MinFilter(31))
+    solid=np.asarray(m,float)/255; full=img*al[...,None]+INK*(1-al[...,None])
+    small=lambda x:np.asarray(Image.fromarray(np.clip(x,0,255).astype('uint8')).resize((w,h),Image.BOX),float)
+    a=small(solid*255)/255
+    return a>.5,np.dstack([small(full[...,i]*solid) for i in range(3)])/np.maximum(a,.02)[...,None]
 
-POSES=('still','blink','happy','dizzy','raised'); # columns, rows, and the first row of the painting drawn: the smallest has a shorter sword
-SIZES=((24,14,0),(18,10,0),(14,7,58))
-KEYS='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuv'
-BITS=((1,8),(2,16),(4,32),(64,128))
+COLORS=dict(S='#eef3fa',s='#7f90ac',G='#f5c046',B='#7d4d2c',F='#f0c896',f='#b77a48',L='#fff1dc',P='#f09a94',E='#1a1416',W='#ffffff',N='#dc6068',M='#e8485a',m='#fff4e6',A='#b4bfce',a='#5f6c84',H='#eef3fb')
+# The smallest is placed by hand: two pixels a column, two a row.
+SMALL="""
+..Ss....FF..MMMM..FF........
+..Ss....FPFMMmMMMFPF........
+..Ss..FFFFFFFmmFFFFFFf......
+..Ss..FFfFFfFFFFfFFfFFf.....
+..Ss..FFWEEEFFFFWEEEFFf.....
+..Ss..FFEEEELLLLEEEEFFf.....
+..Ss..FPFFLLLNNLLLFFPFf.....
+..Ss...FFFLLLEELLLFFFf......
+GGGGGGaAAAffffffAAHa..FF....
+aHBBHHAAaAHHAAAAaAHAa..Ff...
+.aBBaaAAaAHAAAAAaAAAa..Ff...
+..GG..aAaaaaaaaaaaAa..Ff....
+......aAAAAAAAAAAAAa.Ff.....
+......FFFFf....fFFFF........
+""".split()
+def by_hand(pose):
+    rows=[list(r) for r in SMALL]
+    if pose=='raised':
+        for y in range(12):
+            for x in range(6): rows[y][x]=SMALL[y+2][x] if y<10 else '.'
+    on=np.array([[c!='.' for c in r] for r in rows])
+    rgb=lambda c:[int(COLORS[c][i:i+2],16) for i in(1,3,5)] if c!='.' else [0,0,0]
+    return on,np.array([[rgb(c) for c in r] for r in rows],float)
+def eyes(p,pose,lefts,top,w,h,fur):
+    """Stamps the eyes on whole cells, which have but two colours each."""
+    for x0 in lefts:
+        if pose in('still','raised'):
+            p[top:top+h,x0:x0+w]=INK; p[top:top+max(1,h//4),x0+(w>4):x0+(w>4)+w//4+(w>4)]=255
+            continue
+        p[top:top+h,x0:x0+w]=fur; mid=top+h//2
+        for x in range(w):
+            t=min(x,w-1-x)/(w/2-1)
+            if pose=='blink': ys=[mid]
+            elif pose=='happy': ys=[top+h-1-round(t*(h-1))] if h>2 else [mid-round(t)]
+            else: ys=[top+round(x*(h-1)/(w-1)),top+round((w-1-x)*(h-1)/(w-1))] if h>2 else [mid-(x%2)]
+            for y in ys: p[y,x0+x]=INK
+
+def stamp(on,p,x0,y0,art):
+    """Places pixels by hand over the painting."""
+    for y,row in enumerate(art):
+        for x,c in enumerate(row):
+            if c!='.': on[y0+y,x0+x]=True; p[y0+y,x0+x]=[int(COLORS[c][i:i+2],16) for i in(1,3,5)]
+
+BLOCK=' \u2598\u259d\u2580\u2596\u258c\u259e\u259b\u2597\u259a\u2590\u259c\u2584\u2599\u259f\u2588'
+def fit(on,p):
+    """The best character and two colours for a cell; one with a gap has no background."""
+    on,p=on.reshape(4),p.reshape(4,3)
+    if not on.any(): return ' ',None,None
+    if not on.all(): return BLOCK[sum(1<<i for i in range(4) if on[i])],p[on].mean(0),None
+    best=None
+    for bits in range(1,8):
+        s=np.array([bits>>i&1 for i in range(4)],bool); f,b=p[s].mean(0),p[~s].mean(0)
+        e=((p[s]-f)**2).sum()+((p[~s]-b)**2).sum()
+        if best is None or e<best[0]-1e-6: best=(e,BLOCK[bits],f,b)
+    return best[1:]
+
+POSES=('still','blink','happy','dizzy','raised')
+KEYS=''.join(chr(c) for c in range(0x30,0x7b) if chr(c) not in '\\`')
 arts=[]
-for cols,rows,top in SIZES:
+for cols,rows in((24,14),(18,10),(14,7)):
     poses={}
     for pose in POSES:
-        paint(pose,top); on,P=cells(cols,rows,top); grid=[]
-        for r in range(rows):
-            line=[]
-            for c in range(cols):
-                o=on[r*4:r*4+4,c*2:c*2+2]
-                bits=sum(BITS[y][x] for y in range(4) for x in range(2) if o[y,x])
-                line.append((chr(0x2800+bits),P[r*4:r*4+4,c*2:c*2+2][o].mean(0)) if bits else (' ',None))
-            grid.append(line)
-        poses[pose]=grid
+        body='raised' if pose=='raised' else 'still'
+        if rows==7: on,p=by_hand(pose); eyes(p,pose,(8,16),4,4,2,np.array((240,200,150.)))
+        else:
+            on,p=shrink(body,cols,rows); fur=np.array((246,212,168.))
+            if rows==14:
+                eyes(p,pose,(18,30),10,6,4,fur); stamp(on,p,22,4,('..MMMMMM..','MMWMMMWMMM','MMMMMMMMMM','...mmmm...'))
+                shut=dict(happy=('......','..EE..','EE..EE'),dizzy=('EE..EE','..EE..','..EE..','EE..EE')).get(pose)
+                if shut:
+                    p[10:14,18:24]=p[10:14,30:36]=fur
+                    for x in(18,30): stamp(on,p,x,10,shut)
+                stamp(on,p,24,13,('..NN..','LLNNLL','LLEELL','LEEEEL'))
+            else:
+                eyes(p,pose,(14,22),8,4,2,fur); stamp(on,p,16,3,('..MMMM..','MMWMMWMM','...mm...'))
+                stamp(on,p,18,10,('LNNL','LEEL'))
+        poses[pose]=[[fit(on[r*2:r*2+2,c*2:c*2+2],p[r*2:r*2+2,c*2:c*2+2]) for c in range(cols)] for r in range(rows)]
     arts.append((cols,rows,poses))
-used=np.array([c for _,_,ps in arts for g in ps.values() for l in g for _,c in l if c is not None])
-pal=Image.fromarray(used.astype('uint8')[None]).quantize(len(KEYS),method=Image.Quantize.MEDIANCUT,kmeans=4)
-P=np.array(pal.getpalette()[:len(KEYS)*3]).reshape(-1,3)
+used=np.array([k for *_,ps in arts for g in ps.values() for l in g for cell in l for k in cell[1:] if k is not None])
+pal=Image.fromarray(np.clip(used,0,255).astype('uint8')[None]).quantize(len(KEYS),method=Image.Quantize.MEDIANCUT,kmeans=4).getpalette()
+P=np.array(pal[:len(KEYS)*3]).reshape(-1,3); KEYS=KEYS[:len(P)]
 key=lambda c:' ' if c is None else KEYS[int(((P-c)**2).sum(1).argmin())]
-data=[dict(columns=c,rows=r,poses={n:dict(dots=[''.join(d for d,_ in l) for l in g],colors=[''.join(key(k) for _,k in l) for l in g]) for n,g in ps.items()}) for c,r,ps in arts]
+column=lambda g,i,f:[''.join(f(cell[i]) for cell in l) for l in g]
+data=[dict(columns=c,rows=r,poses={n:dict(blocks=column(g,0,str),colors=column(g,1,key),backs=column(g,2,key)) for n,g in ps.items()}) for c,r,ps in arts]
 colors={k:'#%02x%02x%02x'%tuple(int(v) for v in p) for k,p in zip(KEYS,P)}
 text=f"""// Written by art/knight.py: change the drawing there.
 export type Pose = {' | '.join(repr(p) for p in POSES)}
-/** Each row of `dots` has its colours in the same row of `colors`, a key of COLORS per character. */
+/** `colors` and `backs` hold a key of COLORS for each character of `blocks`; a space is none. */
 export type Art = {{
   columns: number
   rows: number
-  poses: Record<Pose, {{ dots: string[]; colors: string[] }}>
+  poses: Record<Pose, {{ blocks: string[]; colors: string[]; backs: string[] }}>
 }}
 
 export const COLORS: Record<string, string> = {json.dumps(colors,indent=2)}
@@ -133,4 +188,18 @@ export const COLORS: Record<string, string> = {json.dumps(colors,indent=2)}
 /** The largest first. */
 export const KNIGHT: Art[] = {json.dumps(data,indent=1,ensure_ascii=False)}
 """
-(Path(__file__).parent.parent/'hooks'/'knight-art.ts').write_text(text,encoding='utf-8',newline='\n')
+root=Path(__file__).parent.parent
+(root/'hooks'/'knight-art.ts').write_text(text,encoding='utf-8',newline='\n')
+
+# The picture of the README: every pose at every size.
+CW,CH=10,20; out=Image.new('RGB',(5*(24*CW+20),(14+10+7)*CH+80),'#141414'); d=ImageDraw.Draw(out); y0=20
+for c,r,ps in arts:
+    for n,g in enumerate(ps.values()):
+        for y,l in enumerate(g):
+            for x,(ch,f,b) in enumerate(l):
+                X,Y=20+n*(24*CW+20)+x*CW,y0+y*CH
+                if b is not None: d.rectangle((X,Y,X+CW-1,Y+CH-1),fill=colors[key(b)])
+                for i in range(4):
+                    if BLOCK.index(ch)>>i&1: d.rectangle((X+i%2*5,Y+i//2*10,X+i%2*5+4,Y+i//2*10+9),fill=colors[key(f)])
+    y0+=r*CH+20
+out.save(root/'art'/'knight.png',optimize=True)
