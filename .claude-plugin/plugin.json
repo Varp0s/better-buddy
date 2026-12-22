@@ -1,0 +1,7 @@
+{
+  "name": "better-buddy",
+  "version": "0.1.0",
+  "description": "Restyle your Claude Code buddy: ten rarities, shiny, its colour and its name. It keeps talking as before",
+  "license": "MIT",
+  "types": "./types/index.d.ts"
+}
