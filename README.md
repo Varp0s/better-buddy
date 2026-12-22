@@ -1,15 +1,20 @@
 # better-buddy
 
-A mod for Claude Code that restyles your `/buddy` pet. Pick one of ten rarities, make it shiny, give it your own colour and name, or roll for luck.
+A mod for Claude Code that restyles your `/buddy` pet. Pick one of twelve pets and ten rarities, make it shiny, give it your own colour and name, or roll for luck.
 
-Your buddy stays your buddy: it keeps its drawing, its animations and what it says. Only its looks change, and only on your screen. `/buddy` still shows the one you hatched. When there is no buddy to dress (out of season, or turned off), a snowman stands in; it reacts to clicks but does not talk.
+Your buddy stays your buddy: it keeps its animations, its reactions to clicks and what it says. Only its looks change, and only on your screen. `/buddy` still shows the one you hatched. When there is no buddy to dress (out of season, or turned off), a pet of the mod's own stands in; it reacts to clicks but does not talk.
 
 ```
- ✦  .---.
-Y ( ·>· ) Y
- \.`---´./
- (___:___)
+╭──────────────────────────────────────────────╮
+│ ✧   ____       ★★★★★★★                       │
+│    /·  ·\      Gobby                         │
+│   /( <> )\     shiny celestial penguin       │
+│    (_)(_)                                    │
+╰──────────────────────────────────────────────╯
+[ yours ] [ snowman ] [ ✓ penguin ] [ owl ] ...
 ```
+
+`/pet` opens a card with a live preview: what you pick shows at once, and you can click the pet to try it.
 
 ## Install
 
@@ -28,6 +33,24 @@ claude plugin install better-buddy --marketplace Varp0s/better-buddy
 In the desktop app: click + next to the prompt box, then Plugins, Add marketplace with `Varp0s/better-buddy`, then Add plugin.
 
 In the terminal, buddies need fullscreen mode: run `/tui fullscreen`.
+
+## Pets
+
+`yours` keeps the one you hatched. The others, drawn for this mod:
+
+```
+    _[]_        ____       {\__/}      |\__/|      \_|    |_/     __
+   ( oo )      /o  o\      (o  o)      /o  o\        (o  o)     <(o )
+  \( :: )/    /( <> )\    //)vv(\\    <_ .. _>       | ,, |       ||___,
+   (____)      (_)(_)      -"--"-      \__/~~~       \__/        (____/
+  snowman     penguin       owl          fox         moose        goose
+
+ (\.~~~~./)    .--.       ',__,'      ,_,  __        /\_/\       ^_/\_^
+   {o  o}     ( oo )       ( oo )    (o.o)(  )      ( o.o )     /o    o\
+  /{ (..) }\  /=..=\__    =( YY )=    />o\ ) )     /( " )\     \ .~~. /
+   "    "    (__/\___>>    (")(")    (__)_/_/       (_|_)__/    \vvvv/~~>
+    yak         seal        lynx      squirrel        cat         dragon
+```
 
 ## Rarities
 
@@ -50,7 +73,8 @@ The first five are Claude Code's own; the other five come from this mod. The col
 
 | Command | What it does |
 | --- | --- |
-| `/pet` | Opens the card: pick a rarity, shiny, roll, on or off |
+| `/pet` | Opens the card: a preview, pets, rarities, shiny, roll, on or off |
+| `/pet species <name>` | Picks a pet |
 | `/pet list` | Every rarity, its stars and its chance |
 | `/pet roll` | Tries your luck |
 | `/pet rarity <name>` | Picks a rarity |
@@ -60,15 +84,17 @@ The first five are Claude Code's own; the other five come from this mod. The col
 | `/pet on\|off` | Turns the mod on or off |
 | `/pet reset` | Back to the defaults: legendary and shiny |
 
-`rarity`, `shiny`, `name` and `color` also take `auto`, which gives the buddy its own back.
+`species`, `rarity`, `shiny`, `name` and `color` also take `auto`, which gives the buddy its own back.
 
-## Limits
+## Updates and limits
 
-The mod changes what the built-in buddy draws, so an update to Claude Code can stop it from working. It makes no network or model calls. It is not affiliated with Anthropic.
+The mod changes no file of Claude Code, so it does not get in the way of its updates. If an update gives the built-in buddy another shape, the mod leaves it as it is, and you see the ordinary buddy until the mod catches up. It makes no network or model calls. It is not affiliated with Anthropic.
+
+To get a new version of the mod: `claude plugin update better-buddy@better-buddy`, then restart Claude Code.
 
 ## Ideas
 
-Want another rarity, effect or pet? Open an issue. Rarities live in `hooks/rarities.ts`, one line each.
+Want another rarity, effect or pet? Open an issue. Pets live in `hooks/species.ts` and rarities in `hooks/rarities.ts`.
 
 ## License
 

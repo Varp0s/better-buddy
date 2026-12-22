@@ -1,12 +1,14 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Config, RarityName } from '../types'
+import type { Config, RarityName, SpeciesName } from '../types'
 import { chanceOf, RARITIES, RARITY_NAMES, roll, SHINY_EFFECT } from './rarities'
-import { BUDDY, buddyIn, dressTree } from './skin'
+import { BUDDY, type Buddy, buddyIn, dressTree } from './skin'
+import { SPECIES, SPECIES_NAMES } from './species'
 
 const DEFAULTS: Config = {
   isOn: true,
+  species: null,
   rarity: 'legendary',
   isShiny: true,
   name: null,
@@ -14,8 +16,12 @@ const DEFAULTS: Config = {
 }
 const CARD = 'better-buddy'
 const MOST_NAME = 24
-const SNOWMAN = { columns: 11, rows: 7 }
-const HELP = `/pet                 pick a rarity, shiny, on or off
+const CARD_COLUMNS = 48
+const CARD_ROWS = 28
+/** Its hearts, four rows of it, and its name. */
+const PET = { columns: 13, rows: 6 }
+const HELP = `/pet                 see it, and pick a pet, a rarity, shiny, on or off
+/pet species <name>  or: /pet species auto
 /pet list            every rarity, its stars and its chance
 /pet roll            try your luck
 /pet rarity <name>   or: /pet rarity auto
@@ -38,7 +44,14 @@ async function run($: EngineInterface, args: string): Promise<string> {
   const isAuto = rest === 'auto'
   switch (verb) {
     case '':
-      await $.ui.open({ id: CARD, title: 'Better buddy' })
+      await $.ui.open({
+        id: CARD,
+        title: 'Better buddy',
+        focus: true,
+        closeOnEscape: true,
+        columns: CARD_COLUMNS,
+        rows: CARD_ROWS,
+      })
       return 'Card opened. /pet help lists everything you can change.'
     case 'on':
     case 'off':
@@ -58,6 +71,12 @@ async function run($: EngineInterface, args: string): Promise<string> {
       if (!rest || rest.length > MOST_NAME) return `A name takes 1 to ${MOST_NAME} characters.`
       await save($, { name: isAuto ? null : rest })
       return isAuto ? 'It has its own name again.' : `Hello, ${rest}.`
+    case 'species':
+      if (!isAuto && !Object.hasOwn(SPECIES, rest)) {
+        return `Pick one of: ${SPECIES_NAMES.join(', ')}, auto`
+      }
+      await save($, { species: isAuto ? null : (rest as SpeciesName) })
+      return isAuto ? 'It is the one you hatched again.' : `It is a ${SPECIES[rest as SpeciesName].name} now.`
     case 'rarity':
       if (!isAuto && !Object.hasOwn(RARITIES, rest)) {
         return `Pick one of: ${RARITY_NAMES.join(', ')}, auto`
@@ -89,10 +108,16 @@ function effectOf({ rarity, color }: Config, isShiny: boolean) {
 
 export const register: Register = on => {
   let isFace = false
+  /** The buddy as it hatched, once it has been drawn. */
+  let hatched: Buddy | undefined
 
   on('session.start', async ($, e, next) => {
     const saved = (await $.store.get('config')) as Partial<Config> | undefined
-    await update($, config, () => ({ ...DEFAULTS, ...saved }))
+    const pet = { ...DEFAULTS, ...saved }
+    // Another version of the mod may have saved a pick that this one lacks.
+    if (pet.rarity && !Object.hasOwn(RARITIES, pet.rarity)) pet.rarity = null
+    if (pet.species && !Object.hasOwn(SPECIES, pet.species)) pet.species = null
+    await update($, config, () => pet)
     await $.command.register({ name: 'pet', description: 'Customize how your buddy looks' })
     return next(e)
   })
@@ -103,6 +128,7 @@ export const register: Register = on => {
   on('ui.render', { component: 'BesidePrompt', plugin: BUDDY }, async ($, e, next) => {
     const tree = await next(e)
     const pet = await read($, config)
+    hatched = buddyIn(tree, 'sprite') ?? hatched
     if (!pet.isOn || (e.surface !== 'terminal' && e.surface !== 'desktop')) return tree
     const buddy = buddyIn(tree, 'sprite')
     const dressed = dressTree(tree, pet)
@@ -115,7 +141,7 @@ export const register: Register = on => {
       <Box>
         {dressed}
         <Box position="absolute" bottom={4} left={0} width={1} height={1}>
-          {/* Its key differs from the snowman's: all the cells are drawn as one tree. */}
+          {/* Its key differs from the stand-in's: all the cells are drawn as one tree. */}
           <Client key="buddy-effect" module="./effect.tsx" props={effect} width={1} height={1} />
         </Box>
       </Box>
@@ -126,18 +152,20 @@ export const register: Register = on => {
   on('ui.render', { component: 'AbovePrompt', plugin: BUDDY }, async ($, e, next) => {
     const tree = await next(e)
     const wasFace = isFace
-    isFace = buddyIn(tree, 'face') !== undefined
+    const buddy = buddyIn(tree, 'face')
+    hatched = buddy ?? hatched
+    isFace = buddy !== undefined
     if (isFace !== wasFace) $.ui.invalidate('ui.render')
     const pet = await read($, config)
     return pet.isOn ? dressTree(tree, pet) : tree
   })
 
-  // Without the built-in buddy (out of season, or turned off) a snowman stands in.
+  // Without the built-in buddy (out of season, or turned off) a pet stands in.
   on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
     if (e.surface !== 'terminal' && e.surface !== 'desktop') return next(e)
     const pet = await read($, config)
     const name = pet.name ?? 'Snowy'
-    const columns = Math.max(SNOWMAN.columns, name.length)
+    const columns = Math.max(PET.columns, name.length)
     if (!pet.isOn || e.props.maxColumns < columns) return next(e)
     const color = pet.color ?? RARITIES[pet.rarity ?? 'common'].color
     const effect = effectOf(pet, pet.isShiny === true)
@@ -145,17 +173,17 @@ export const register: Register = on => {
     // It floats up from its cell, which is cut where it is taller than the prompt.
     return (
       <Box width={columns} height={1}>
-        <Box position="absolute" bottom={0} left={0} width={columns} height={SNOWMAN.rows}>
+        <Box position="absolute" bottom={0} left={0} width={columns} height={PET.rows}>
           <Client
-            key="snowman"
-            module="./snowman.tsx"
-            props={{ name, color }}
+            key="pet"
+            module="./pet.tsx"
+            props={{ name, color, eye: 'o', frames: SPECIES[pet.species ?? 'snowman'].frames }}
             width={columns}
-            height={SNOWMAN.rows}
+            height={PET.rows}
           />
         </Box>
         {effect && (
-          <Box position="absolute" bottom={5} left={0} width={1} height={1}>
+          <Box position="absolute" bottom={4} left={0} width={1} height={1}>
             <Client key="effect" module="./effect.tsx" props={effect} width={1} height={1} />
           </Box>
         )}
@@ -173,45 +201,105 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'Pane', requestId: CARD }, async ($, e) => {
-    const { Box, Button, Text } = $.ui.resolve(e)
     const pet = await read($, config)
+    const { species } = pet
+    const rarity = pet.rarity ? RARITIES[pet.rarity] : undefined
+    const color = pet.color ?? rarity?.color ?? hatched?.rarity.color ?? 'inactive'
+    const shape = species ? SPECIES[species] : (hatched?.species ?? SPECIES.snowman)
+    const name = pet.name ?? hatched?.name ?? 'Snowy'
+    const eye = hatched?.eye ?? 'o'
+    const effect = effectOf(pet, pet.isShiny ?? hatched?.isShiny === true)
+    const kind = `${pet.isShiny ? 'shiny ' : ''}${pet.rarity ?? 'its own rarity'} ${shape.name}`
+    const { Box, Button, Text } = $.ui.resolve(e)
+    const width = Math.max(PET.columns, name.length)
+
+    const preview = () => {
+      if (e.surface !== 'terminal' && e.surface !== 'desktop') {
+        return (
+          <Box mono flexDirection="column">
+            {(shape.frames[0] ?? []).slice(1).map(row => (
+              <Text color={color}>{row.replaceAll('{E}', eye)}</Text>
+            ))}
+          </Box>
+        )
+      }
+      const { Client } = $.ui.resolve(e)
+      return (
+        <Box mono width={width} height={PET.rows}>
+          <Client
+            key="preview"
+            module="./pet.tsx"
+            props={{ name, color, eye, frames: shape.frames }}
+            width={width}
+            height={PET.rows}
+          />
+          {effect && (
+            <Box position="absolute" top={1} left={0} width={1} height={1}>
+              <Client key="preview-effect" module="./effect.tsx" props={effect} width={1} height={1} />
+            </Box>
+          )}
+        </Box>
+      )
+    }
 
     return (
       <Box flexDirection="column" gap={1}>
-        <Text dimColor>Only the looks change: /buddy still shows the buddy you hatched.</Text>
+        <Box gap={2} borderStyle="round" borderColor={color} paddingX={1}>
+          {preview()}
+          <Box flexDirection="column" justifyContent="center">
+            <Text color={color}>{rarity ? '★'.repeat(rarity.stars) : ' '}</Text>
+            <Text bold>{name}</Text>
+            <Text color={color}>{kind}</Text>
+            {!pet.isOn && <Text dimColor>turned off</Text>}
+          </Box>
+        </Box>
+        <Box columnGap={1} flexWrap="wrap">
+          <Button
+            key="species-own"
+            label={species === null ? '✓ yours' : 'yours'}
+            onPress={() => save($, { species: null })}
+          />
+          {SPECIES_NAMES.map(one => (
+            <Button
+              key={`species-${one}`}
+              label={one === species ? `✓ ${one}` : one}
+              onPress={() => save($, { species: one })}
+            />
+          ))}
+        </Box>
         <Box flexDirection="column">
-          {RARITY_NAMES.map(rarity => (
+          {RARITY_NAMES.map(one => (
             <Box gap={1}>
-              <Button key={rarity} label={rarity.padEnd(9)} onPress={() => save($, { rarity })} />
-              <Text color={RARITIES[rarity].color}>
-                {`${'★'.repeat(RARITIES[rarity].stars)} ${chanceOf(rarity)}`}
-                {pet.rarity === rarity ? ' ✓' : ''}
+              <Button
+                key={`rarity-${one}`}
+                label={one.padEnd(9)}
+                onPress={() => save($, { rarity: one })}
+              />
+              <Text color={RARITIES[one].color}>
+                {`${'★'.repeat(RARITIES[one].stars)} ${chanceOf(one)}`}
+                {pet.rarity === one ? ' ✓' : ''}
               </Text>
             </Box>
           ))}
           <Box gap={1}>
-            <Button key="own" label="its own" onPress={() => save($, { rarity: null })} />
+            <Button key="rarity-own" label="its own  " onPress={() => save($, { rarity: null })} />
             <Text>{pet.rarity === null ? '✓' : ''}</Text>
           </Box>
         </Box>
-        <Box gap={1}>
+        <Box columnGap={1} flexWrap="wrap">
           <Button
             key="shiny"
             label={pet.isShiny ? 'Shiny: on' : 'Shiny: off'}
             onPress={() => save($, { isShiny: !pet.isShiny })}
           />
-          <Button
-            key="roll"
-            label="Roll"
-            onPress={() => save($, { rarity: roll(Math.random()) })}
-          />
+          <Button key="roll" label="Roll" onPress={() => save($, { rarity: roll(Math.random()) })} />
           <Button
             key="on"
             label={pet.isOn ? 'Turn off' : 'Turn on'}
             onPress={() => save($, { isOn: !pet.isOn })}
           />
         </Box>
-        <Text dimColor>/pet roll tries your luck. /pet help lists the rest.</Text>
+        <Text dimColor>Only the looks change. /pet help lists the rest.</Text>
       </Box>
     )
   })

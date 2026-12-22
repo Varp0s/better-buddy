@@ -10,9 +10,24 @@ export type RarityName =
   | 'divine'
   | 'glitch'
 
+export type SpeciesName =
+  | 'snowman'
+  | 'penguin'
+  | 'owl'
+  | 'fox'
+  | 'moose'
+  | 'goose'
+  | 'yak'
+  | 'seal'
+  | 'lynx'
+  | 'squirrel'
+  | 'cat'
+  | 'dragon'
+
 /** What null leaves as the buddy's own. */
 export type Config = {
   isOn: boolean
+  species: SpeciesName | null
   rarity: RarityName | null
   isShiny: boolean | null
   name: string | null
