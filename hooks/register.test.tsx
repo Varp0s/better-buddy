@@ -3,8 +3,8 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 import { roll } from './rarities'
-import { KNIGHT } from './knight-art'
-import { dressTree, isTalking, replaceSprite } from './skin'
+import { KNIGHT, type Row } from './knight-art'
+import { dressTree, replaceSprite } from './skin'
 import { SPECIES, SPECIES_NAMES } from './species'
 
 const CELL = { component: 'BesidePrompt' } as const
@@ -73,13 +73,11 @@ test('dresses the built-in buddy and leaves its words alone', () => {
     props: { width: 13 },
     children: [{ type: 'Box', props: {}, children: [part('sprite')] }, part('bubble', { line: 'hi' })],
   } as unknown as RenderElement
-  const config = { isOn: true, species: null, rarity: 'legendary', isShiny: true, name: null, color: null } as const
+  const config = { isOn: true, isBig: true, species: null, rarity: 'legendary', isShiny: true, name: null, color: null } as const
   const dressed = JSON.stringify(dressTree(tree, config))
   expect(dressed).toContain('"rarity":{"name":"legendary","stars":5,"color":"warning"}')
   expect(dressed).toContain('"isShiny":true')
   expect(dressed).toContain('"line":"hi"')
-  expect(isTalking(tree)).toBe(true)
-  expect(isTalking(JSON.parse(JSON.stringify(tree).replace('"hi"', 'null')))).toBe(false)
   expect(dressed).not.toContain('common')
   expect(dressTree(tree, { ...config, rarity: null, isShiny: null })).toEqual(tree)
   expect(JSON.stringify(dressTree(tree, { ...config, species: 'owl' }))).not.toContain('old')
@@ -107,12 +105,62 @@ test('the knight takes the place of the sprite and its bubble stays', () => {
     ),
   )
   expect(replaceSprite(pet, pet, 24)).toBe(undefined)
-  for (const { columns, rows, poses } of KNIGHT) {
-    for (const { blocks, colors, backs } of Object.values(poses)) {
-      expect([blocks.length, colors.length, backs.length]).toEqual([rows, rows, rows])
-      expect(new Set([...blocks, ...colors, ...backs].map(row => row.length))).toEqual(new Set([columns]))
+  for (const { columns, rows, still, changes } of [...KNIGHT.fine, ...KNIGHT.plain]) {
+    expect(still.length).toBe(rows)
+    for (const row of [still, ...Object.values(changes).map(Object.values<Row>)].flat()) {
+      expect(row.map(part => [...part].length)).toEqual([columns, columns, columns])
     }
   }
+})
+
+test('the big knight stands beside the prompt and in the band above it', async ($, on) => {
+  const pet = await start($, on)
+  await pet('species knight')
+  const band = {
+    rows: [],
+    hasSurvey: false,
+    isCollapsed: false,
+    isWorking: false,
+    maxRows: 18,
+    bodyColumns: 120,
+    scroll: { offset: 0, bodyRows: 18 },
+    view: {},
+  }
+  const at = {
+    plugin: 'better-buddy',
+    surface: 'terminal',
+    viewport: { columns: 125, rows: 50, isFullscreen: true },
+  } as const
+  const beside = () => $.ui.mount({ ...at, ...CELL, props: PROPS })
+  const above = (props: object) =>
+    $.ui.mount({ ...at, component: 'AbovePromptList', props: { ...band, ...props } } as never)
+  /** The rows of the knight in the band and beside the prompt. */
+  const rowsAt = async (props: object) => {
+    await (await beside()).unmount()
+    const [top, feet] = [await above(props), await beside()]
+    const height = async (ui: typeof feet, key: string) => (await ui.find({ key }))?.props.height ?? 0
+    const rows = [await height(top as never, 'standing-knight'), await height(feet, 'knight')]
+    await top.unmount()
+    await feet.unmount()
+    return rows
+  }
+  // Seven rows are below the band, then eleven, then more than the knight is tall.
+  expect(await rowsAt({})).toEqual([7, 14])
+  expect(await rowsAt({ maxRows: 14 })).toEqual([3, 14])
+  expect(await rowsAt({ maxRows: 9 })).toEqual([0, 14])
+  expect(await rowsAt({ bodyColumns: 70 })).toEqual([0, 7])
+  const wide = { plugin: 'other', tree: { type: 'Box', props: { width: 120 }, children: [] } }
+  expect(await rowsAt({ rows: [wide] })).toEqual([0, 7])
+  await pet('size small')
+  expect(await rowsAt({})).toEqual([0, 7])
+
+  const ui = await beside()
+  await ui.advance(100)
+  const hearts = async () => (await ui.findAll({ type: 'Text', in: 'knight', text: /♥/ })).length
+  expect(await hearts()).toBe(0)
+  await ui.pointer({ type: 'down', x: 5, y: 2, button: 'left', in: 'knight' })
+  await ui.advance(100)
+  expect(await hearts()).toBeGreaterThan(0)
 })
 
 test('every pet has frames of one size', () => {
@@ -147,6 +195,9 @@ test('the card previews what is picked', async ($, on) => {
     const drawn = (await ui.findAll({ type: 'Text', in: 'preview' })).map(text => text.text)
     expect(drawn.join('\n')).toContain('\\ <> /')
     expect(await ui.find({ type: 'Text', text: 'mythic penguin' })).not.toBe(undefined)
+    await ui.press({ key: 'species-knight' })
+    await ui.advance(100)
+    expect((await ui.findAll({ type: 'Text', in: 'preview-knight' })).length).toBeGreaterThan(25)
     await ui.unmount()
   }
 })

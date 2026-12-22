@@ -62,11 +62,16 @@ In the terminal, buddies need fullscreen mode: run `/tui fullscreen`.
     lynx          squirrel           cat           dragon
 ```
 
-The thirteenth, `knight`, is a cat in armour with a long sword and a mushroom on its head. It is drawn in full colour with block characters, so it keeps its own colours and a rarity colours its name:
+The thirteenth, `knight`, is a silver cat in armour with a long sword, a red cape and a flower on its head. It is drawn in its own colours with block characters, the finest that your terminal can show (Windows Terminal, kitty and Ghostty draw eight pixels a character, the others four). A rarity shows in its glint and in the card:
 
 ![The knight cat](art/knight.png)
 
-It blinks, raises its sword, and answers clicks itself: hearts, then dizziness if you go on. The largest drawing that fits is used; a band above the prompt leaves room for the small one, without its name. Where there is no room at all, it is a small face like the others. `art/knight.py` paints it.
+It blinks, its cape flutters, and it answers clicks itself: hearts, then dizziness if you go on. It comes in two sizes, and the card shows the one that you will get:
+
+- **Big** (`/pet size big`, the default): it stands at full length at the right of the prompt, 14 rows tall. Its feet are beside the prompt, which gives up 29 columns, and the rest of it is in the band above, next to the rows of your other plugins. It stays in one piece as the prompt grows. The terminal needs about 110 columns. Where there is less room, or where it would cut another plugin's row, it is the small one. If that is so in a wide window, move `better-buddy@better-buddy` above that plugin in `enabledPlugins` in `~/.claude/settings.json`: only the plugins after it can make room.
+- **Small** (`/pet size small`): a close-up beside the prompt, 7 rows tall.
+
+Where there is no room at all, it is a small face like the others. `art/knight.py` makes the drawings.
 
 ## Rarities
 
@@ -94,6 +99,7 @@ The first five are Claude Code's own; the other five come from this mod. The col
 | `/pet list` | Every rarity, its stars and its chance |
 | `/pet roll` | Tries your luck |
 | `/pet rarity <name>` | Picks a rarity |
+| `/pet size big\|small` | Shows the knight at full length, or its face alone |
 | `/pet shiny on\|off` | Adds or removes the glint |
 | `/pet name <name>` | Names it |
 | `/pet color <name or #rrggbb>` | Colours it |

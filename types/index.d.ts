@@ -28,6 +28,8 @@ export type SpeciesName =
 /** What null leaves as the buddy's own. */
 export type Config = {
   isOn: boolean
+  /** Whether the knight stands above the prompt at full length, where there is room. */
+  isBig: boolean
   species: SpeciesName | null
   rarity: RarityName | null
   isShiny: boolean | null

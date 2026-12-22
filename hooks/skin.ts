@@ -121,15 +121,14 @@ export function replaceSprite(
     : undefined
 }
 
-/** Whether the tree has a bubble with words in it. */
-export function isTalking(tree: RenderElement): boolean {
-  let isFound = false
+/** The widest that a Box of the tree is set to, in columns. */
+export function widthOf(tree: RenderElement): number {
+  let widest = 0
   mapTree(tree, node => {
-    const part = partOf(node)
-    if (part?.kind === 'bubble' && part.line) isFound = true
+    if (typeof node.props?.width === 'number') widest = Math.max(widest, node.props.width)
     return node
   })
-  return isFound
+  return widest
 }
 
 /** The buddy that the tree draws as `kind`, if it does. */

@@ -1,14 +1,15 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register } from 'claude-code'
+import type { EngineInterface, Register, RenderPropsOf, RenderViewport } from 'claude-code'
 
 import type { Config, RarityName, SpeciesName } from '../types'
 import { chanceOf, RARITIES, RARITY_NAMES, roll, SHINY_EFFECT } from './rarities'
 import { KNIGHT } from './knight-art'
-import { BUDDY, type Buddy, buddyIn, dressTree, isTalking, replaceSprite } from './skin'
+import { BUDDY, type Buddy, buddyIn, dressTree, replaceSprite, widthOf } from './skin'
 import { SPECIES, SPECIES_NAMES } from './species'
 
 const DEFAULTS: Config = {
   isOn: true,
+  isBig: true,
   species: null,
   rarity: 'legendary',
   isShiny: true,
@@ -18,7 +19,10 @@ const DEFAULTS: Config = {
 const CARD = 'better-buddy'
 const MOST_NAME = 24
 const CARD_COLUMNS = 48
-const CARD_ROWS = 28
+const CARD_ROWS = 48
+/** What the card's frame takes of its width, and the rows its buttons need under a tall picture. */
+const CARD_FRAME = 4
+const CARD_BUTTONS = 16
 /** A column for the glint, then the pet; its hearts, five rows of it, and its name. */
 const PET = { columns: 14, rows: 7 }
 const HELP = `/pet                 see it, and pick a pet, a rarity, shiny, on or off
@@ -29,6 +33,7 @@ const HELP = `/pet                 see it, and pick a pet, a rarity, shiny, on o
 /pet shiny on|off|auto
 /pet name <name>     or: /pet name auto
 /pet color <name or #rrggbb>, or: /pet color auto
+/pet size big|small  the knight: at full length, or its face alone
 /pet on|off
 /pet reset`
 
@@ -92,6 +97,10 @@ async function run($: EngineInterface, args: string): Promise<string> {
       if (!['on', 'off', 'auto'].includes(rest)) return '/pet shiny on|off|auto'
       await save($, { isShiny: isAuto ? null : rest === 'on' })
       return 'Done.'
+    case 'size':
+      if (rest !== 'big' && rest !== 'small') return '/pet size big|small'
+      await save($, { isBig: rest === 'big' })
+      return 'Done. Only the knight has two sizes, and the big one needs a wide window.'
     case 'reset':
       await save($, DEFAULTS)
       return 'Back to the defaults.'
@@ -107,25 +116,51 @@ function effectOf({ rarity, color }: Config, isShiny: boolean) {
   return isShiny ? { frames: SHINY_EFFECT, color: 'warning' } : undefined
 }
 
-/** The prompt, its two rules and the line under it: a pet beside them has at least these rows more. */
-const PROMPT_ROWS = 4
+/** The knight beside the prompt, the smallest: as tall as the room under a band and a short footer. */
+const SMALL = KNIGHT.fine.length - 1
+const BESIDE = KNIGHT.fine[SMALL] ?? { columns: 0, rows: 0 }
+/** The one at full length: its feet are beside the prompt, and what is higher than that is in the band above. */
+const STANDING_SIZE = SMALL - 1
+const STANDING = KNIGHT.fine[STANDING_SIZE] ?? BESIDE
+/** The band ends this far before the right edge, so the feet do too. */
+const BAND_MARGIN = 5
+const FEET_COLUMNS = STANDING.columns + BAND_MARGIN
+/** The columns that the knight leaves to the other rows of the band. */
+const LEAST_BAND = 60
 
-/** The largest drawing of the knight that fits; under a band, which would cut a taller one, the smallest. */
-function knightFor(maxColumns: number, floatRows: number, hasBand: boolean) {
-  const size = KNIGHT.findIndex(
-    ({ columns, rows }, index) =>
-      columns <= maxColumns &&
-      (index === KNIGHT.length - 1 || (!hasBand && rows + 1 <= floatRows + PROMPT_ROWS)),
+function sizeOf(size: number) {
+  const { columns, rows } = KNIGHT.fine[size] ?? BESIDE
+  return { columns, rows }
+}
+
+/** The largest knight that leaves the card's buttons in sight, else the small one. */
+function largestKnight(bodyColumns: number, bodyRows: number) {
+  const fits = KNIGHT.fine.findIndex(
+    ({ columns, rows }) => columns + CARD_FRAME <= bodyColumns && rows + CARD_BUTTONS <= bodyRows,
   )
-  const art = KNIGHT[size]
-  // The smallest goes without its name: a band and a short footer leave it seven rows.
-  return art && { size, columns: art.columns, rows: art.rows + (size === KNIGHT.length - 1 ? 0 : 1) }
+  const size = fits < 0 ? SMALL : fits
+  return { size, ...sizeOf(size) }
+}
+
+/** Whether the terminal draws eight pixels a character, without gaps. */
+async function drawsFine($: EngineInterface): Promise<boolean> {
+  const [windows, kitty, program] = await Promise.all([
+    $.env.get('WT_SESSION'),
+    $.env.get('KITTY_WINDOW_ID'),
+    $.env.get('TERM_PROGRAM'),
+  ])
+  return Boolean(windows || kitty) || program === 'ghostty'
 }
 
 export const register: Register = on => {
   let isFace = false
-  /** Whether another plugin has a row above the prompt. */
-  let hasBand = false
+  let isStanding = false
+  /** What the cells beside the prompt may take. */
+  let besideColumns = 0
+  /** The clicks on any knight. */
+  let pats = 0
+  let isFine = false
+  const detailOn = (surface: string) => (surface === 'terminal' && isFine ? 'fine' : 'plain')
   /** The buddy as it hatched, once it has been drawn. */
   let hatched: Buddy | undefined
 
@@ -136,7 +171,16 @@ export const register: Register = on => {
     if (pet.rarity && !Object.hasOwn(RARITIES, pet.rarity)) pet.rarity = null
     if (pet.species && !Object.hasOwn(SPECIES, pet.species)) pet.species = null
     await update($, config, () => pet)
+    isFine = await drawsFine($)
     await $.command.register({ name: 'pet', description: 'Customize how your buddy looks' })
+    return next(e)
+  })
+
+  on('ui.message', ($, e, next) => {
+    if (e.data === 'pat') {
+      pats += 1
+      $.ui.invalidate('ui.render')
+    }
     return next(e)
   })
 
@@ -145,31 +189,44 @@ export const register: Register = on => {
   // The built-in buddy: what it says and does stays its own, only its looks change.
   on('ui.render', { component: 'BesidePrompt', plugin: BUDDY }, async ($, e, next) => {
     const tree = await next(e)
+    if (besideColumns !== e.props.maxColumns) {
+      besideColumns = e.props.maxColumns
+      $.ui.invalidate('ui.render')
+    }
     const pet = await read($, config)
     hatched = buddyIn(tree, 'sprite') ?? hatched
     if (!pet.isOn || (e.surface !== 'terminal' && e.surface !== 'desktop')) return tree
     const buddy = buddyIn(tree, 'sprite')
     const dressed = dressTree(tree, pet)
-    const knight =
-      buddy && pet.species === 'knight' && knightFor(e.props.maxColumns, e.props.floatRows, hasBand)
-    if (knight) {
+    if (buddy && isStanding) {
       const { Box, Client } = $.ui.resolve(e)
-      const { columns } = knight
-      // The bubble stands right above the prompt, where a taller knight's head would be.
-      const { size, rows, ...drawn } = isTalking(tree)
-        ? (knightFor(e.props.maxColumns, e.props.floatRows, true) ?? knight)
-        : knight
-      const name = pet.name ?? buddy.name ?? ''
-      const color = pet.color ?? RARITIES[pet.rarity ?? 'common'].color
-      const effect = effectOf(pet, pet.isShiny ?? buddy.isShiny === true)
-      const big = replaceSprite(
+      const knight = replaceSprite(
         dressed,
-        <Box position="absolute" bottom={0} right={0} width={drawn.columns} height={rows}>
+        <Box position="absolute" bottom={0} left={0} width={STANDING.columns} height={STANDING.rows}>
+          <Client
+            key="buddy-feet"
+            module="./knight.tsx"
+            props={{ size: STANDING_SIZE, detail: detailOn(e.surface), pats }}
+            width={STANDING.columns}
+            height={STANDING.rows}
+          />
+        </Box>,
+        FEET_COLUMNS,
+      )
+      if (knight) return knight
+    }
+    if (buddy && pet.species === 'knight' && e.props.maxColumns >= BESIDE.columns) {
+      const { Box, Client } = $.ui.resolve(e)
+      const { columns, rows } = BESIDE
+      const effect = effectOf(pet, pet.isShiny ?? buddy.isShiny === true)
+      const knight = replaceSprite(
+        dressed,
+        <Box position="absolute" bottom={0} left={0} width={columns} height={rows}>
           <Client
             key="buddy-knight"
             module="./knight.tsx"
-            props={{ name, color, size }}
-            width={drawn.columns}
+            props={{ size: SMALL, detail: detailOn(e.surface), pats }}
+            width={columns}
             height={rows}
           />
           {effect && (
@@ -180,7 +237,7 @@ export const register: Register = on => {
         </Box>,
         columns,
       )
-      if (big) return big
+      if (knight) return knight
     }
     // The buddy adds the shiny glint itself where it is shiny by birth.
     const effect = effectOf(pet, pet.isShiny === true && !buddy?.isShiny)
@@ -210,11 +267,63 @@ export const register: Register = on => {
     return pet.isOn ? dressTree(tree, pet) : tree
   })
 
-  on('ui.render', { component: 'AbovePromptList' }, ($, e, next) => {
-    const had = hasBand
-    hasBand = e.props.rows.some(row => row.plugin !== BUDDY)
-    if (hasBand !== had) $.ui.invalidate('ui.render')
-    return next(e)
+  /**
+   * The rows of the standing knight that are in the band, or undefined where it has no room. The band and all below it
+   * may take half of the terminal, and `maxRows` is what is left of that: the rest is what the feet stand beside.
+   */
+  const rowsInBand = (
+    { maxRows, bodyColumns, isCollapsed, hasSurvey }: RenderPropsOf['AbovePrompt' | 'AbovePromptList'],
+    viewport: RenderViewport | undefined,
+    pet: Config,
+  ) => {
+    if (!viewport || !pet.isOn || !pet.isBig || pet.species !== 'knight') return undefined
+    if (isFace || isCollapsed || hasSurvey || besideColumns < FEET_COLUMNS) return undefined
+    if (bodyColumns < STANDING.columns + LEAST_BAND) return undefined
+    const rows = Math.max(0, STANDING.rows - (Math.floor(viewport.rows / 2) - maxRows))
+    return rows <= Math.min(maxRows, STANDING.rows - 1) ? rows : undefined
+  }
+
+  // The other plugins lay their rows out in what the knight leaves. One above this mod does not hear it.
+  on('ui.render', { component: 'AbovePrompt', plugin: '*' }, async ($, e, next) => {
+    const pet = await read($, config)
+    if (e.surface !== 'terminal' || !rowsInBand(e.props, e.viewport, pet)) return next(e)
+    const bodyColumns = e.props.bodyColumns - STANDING.columns
+    return next({ ...e, props: { ...e.props, bodyColumns } })
+  })
+
+  on('ui.render', { component: 'AbovePromptList' }, async ($, e, next) => {
+    const list = await next(e)
+    const pet = await read($, config)
+    const { columns } = STANDING
+    const rows = e.surface === 'terminal' ? rowsInBand(e.props, e.viewport, pet) : undefined
+    const wasStanding = isStanding
+    // A row that did not hear of the knight would be cut.
+    isStanding =
+      rows !== undefined &&
+      e.props.rows.every(row => widthOf(row.tree) <= e.props.bodyColumns - (rows && columns))
+    if (isStanding !== wasStanding) $.ui.invalidate('ui.render')
+    if (!isStanding || !rows || e.surface !== 'terminal') return list
+    const { Box, Client } = $.ui.resolve(e)
+    const effect = effectOf(pet, pet.isShiny ?? hatched?.isShiny === true)
+    return (
+      <Box alignItems="flex-end">
+        {list}
+        <Box width={columns} height={rows} flexShrink={0}>
+          <Client
+            key="standing-knight"
+            module="./knight.tsx"
+            props={{ size: STANDING_SIZE, detail: detailOn(e.surface), pats, rows }}
+            width={columns}
+            height={rows}
+          />
+          {effect && rows > 1 && (
+            <Box position="absolute" top={1} right={1} width={1} height={1}>
+              <Client key="standing-effect" module="./effect.tsx" props={effect} width={1} height={1} />
+            </Box>
+          )}
+        </Box>
+      </Box>
+    )
   })
 
   // Without the built-in buddy (out of season, or turned off) a pet stands in.
@@ -223,21 +332,25 @@ export const register: Register = on => {
     const pet = await read($, config)
     const name = pet.name ?? 'Snowy'
     const columns = Math.max(PET.columns, name.length)
+    if (besideColumns !== e.props.maxColumns) {
+      besideColumns = e.props.maxColumns
+      $.ui.invalidate('ui.render')
+    }
     if (!pet.isOn || e.props.maxColumns < columns) return next(e)
     const color = pet.color ?? RARITIES[pet.rarity ?? 'common'].color
     const effect = effectOf(pet, pet.isShiny === true)
     const { Box, Client } = $.ui.resolve(e)
-    const knight = pet.species === 'knight' && knightFor(e.props.maxColumns, e.props.floatRows, hasBand)
-    if (knight) {
-      const { size, rows } = knight
+    if (pet.species === 'knight' && e.props.maxColumns >= BESIDE.columns) {
+      const { columns, rows } = isStanding ? STANDING : BESIDE
+      const size = isStanding ? STANDING_SIZE : SMALL
       return (
-        <Box width={knight.columns} height={1}>
-          <Box position="absolute" bottom={0} left={0} width={knight.columns} height={rows}>
+        <Box width={isStanding ? FEET_COLUMNS : columns} height={1}>
+          <Box position="absolute" bottom={0} left={0} width={columns} height={rows}>
             <Client
               key="knight"
               module="./knight.tsx"
-              props={{ name, color, size }}
-              width={knight.columns}
+              props={{ size, detail: detailOn(e.surface), pats }}
+              width={columns}
               height={rows}
             />
           </Box>
@@ -287,6 +400,15 @@ export const register: Register = on => {
     const { Box, Button, Text } = $.ui.resolve(e)
     const width = Math.max(PET.columns, name.length)
 
+    const { bodyColumns, scroll } = e.props
+    const knight =
+      species !== 'knight'
+        ? undefined
+        : pet.isBig
+          ? largestKnight(bodyColumns, scroll.bodyRows)
+          : { size: SMALL, ...sizeOf(SMALL) }
+    const isTall = knight !== undefined && knight.size !== SMALL
+
     const preview = () => {
       if (e.surface !== 'terminal' && e.surface !== 'desktop') {
         return (
@@ -298,16 +420,16 @@ export const register: Register = on => {
         )
       }
       const { Client } = $.ui.resolve(e)
-      const [art] = KNIGHT
-      if (species === 'knight' && art) {
+      if (knight) {
+        const { columns, rows, size } = knight
         return (
-          <Box mono width={art.columns} height={art.rows + 1} flexShrink={0}>
+          <Box mono width={columns} height={rows} flexShrink={0}>
             <Client
               key="preview-knight"
               module="./knight.tsx"
-              props={{ name, color, size: 0 }}
-              width={art.columns}
-              height={art.rows + 1}
+              props={{ size, detail: detailOn(e.surface), pats }}
+              width={columns}
+              height={rows}
             />
           </Box>
         )
@@ -332,9 +454,21 @@ export const register: Register = on => {
 
     return (
       <Box flexDirection="column" gap={1}>
-        <Box gap={2} borderStyle="round" borderColor={color} paddingX={1}>
+        <Box
+          gap={isTall ? 0 : 2}
+          borderStyle="round"
+          borderColor={color}
+          paddingX={1}
+          flexDirection={isTall ? 'column' : 'row'}
+          alignItems={isTall ? 'center' : 'stretch'}
+        >
           {preview()}
-          <Box flexDirection="column" justifyContent="center">
+          <Box
+            flexDirection={isTall ? 'row' : 'column'}
+            columnGap={1}
+            flexWrap={isTall ? 'wrap' : 'nowrap'}
+            justifyContent="center"
+          >
             <Text color={color}>{rarity ? '★'.repeat(rarity.stars) : ' '}</Text>
             <Text bold>{name}</Text>
             <Text color={color}>{kind}</Text>
@@ -355,6 +489,26 @@ export const register: Register = on => {
             />
           ))}
         </Box>
+        <Box columnGap={1} flexWrap="wrap">
+          {species === 'knight' && (
+            <Button
+              key="size"
+              label={`Size: ${pet.isBig ? 'big' : 'small'}`}
+              onPress={() => save($, { isBig: !pet.isBig })}
+            />
+          )}
+          <Button
+            key="shiny"
+            label={pet.isShiny ? 'Shiny: on' : 'Shiny: off'}
+            onPress={() => save($, { isShiny: !pet.isShiny })}
+          />
+          <Button key="roll" label="Roll" onPress={() => save($, { rarity: roll(Math.random()) })} />
+          <Button
+            key="on"
+            label={pet.isOn ? 'Turn off' : 'Turn on'}
+            onPress={() => save($, { isOn: !pet.isOn })}
+          />
+        </Box>
         <Box flexDirection="column">
           {RARITY_NAMES.map(one => (
             <Box gap={1}>
@@ -373,19 +527,6 @@ export const register: Register = on => {
             <Button key="rarity-own" label="its own  " onPress={() => save($, { rarity: null })} />
             <Text>{pet.rarity === null ? '✓' : ''}</Text>
           </Box>
-        </Box>
-        <Box columnGap={1} flexWrap="wrap">
-          <Button
-            key="shiny"
-            label={pet.isShiny ? 'Shiny: on' : 'Shiny: off'}
-            onPress={() => save($, { isShiny: !pet.isShiny })}
-          />
-          <Button key="roll" label="Roll" onPress={() => save($, { rarity: roll(Math.random()) })} />
-          <Button
-            key="on"
-            label={pet.isOn ? 'Turn off' : 'Turn on'}
-            onPress={() => save($, { isOn: !pet.isOn })}
-          />
         </Box>
         <Text dimColor>Only the looks change. /pet help lists the rest.</Text>
       </Box>
