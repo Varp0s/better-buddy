@@ -3,7 +3,8 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
 import { roll } from './rarities'
-import { dressTree } from './skin'
+import { KNIGHT } from './knight-art'
+import { dressTree, replaceSprite } from './skin'
 import { SPECIES, SPECIES_NAMES } from './species'
 
 const CELL = { component: 'BesidePrompt' } as const
@@ -84,6 +85,32 @@ test('dresses the built-in buddy and leaves its words alone', () => {
   // What an update to Claude Code may bring: a buddy of another shape is left as it is.
   const unknown = JSON.parse(JSON.stringify(tree).replaceAll('"frames"', '"art"'))
   expect(dressTree(unknown, { ...config, species: 'owl' })).toEqual(unknown)
+})
+
+test('the knight takes the place of the sprite and its bubble moves aside', () => {
+  const buddy = { name: 'Gobby', rarity: { color: 'inactive' }, species: { name: 'x', frames: [['x']] } }
+  const part = (kind: string) => ({ type: 'Client', props: { key: kind, props: { kind, buddy } } })
+  const box = (props: object, ...children: unknown[]) => ({ type: 'Box', props, children })
+  const cell = box(
+    { width: 13, height: 5 },
+    box({ position: 'absolute', bottom: 0 }, part('sprite')),
+    box({ position: 'absolute', anchor: 'above', right: 1 }, part('bubble')),
+  ) as unknown as RenderElement
+  const pet = { type: 'Text', props: {}, children: ['pet'] } as unknown as RenderElement
+  expect(replaceSprite(cell, pet, 24)).toEqual(
+    box(
+      { width: 24, height: 5 },
+      pet,
+      box({ position: 'absolute', anchor: 'above', right: 25 }, part('bubble')),
+    ),
+  )
+  expect(replaceSprite(pet, pet, 24)).toBe(undefined)
+  for (const { columns, rows, poses } of KNIGHT) {
+    for (const { dots, colors } of Object.values(poses)) {
+      expect([dots.length, colors.length]).toEqual([rows, rows])
+      expect(new Set([...dots, ...colors].map(row => row.length))).toEqual(new Set([columns]))
+    }
+  }
 })
 
 test('every pet has frames of one size', () => {

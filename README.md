@@ -60,14 +60,13 @@ In the terminal, buddies need fullscreen mode: run `/tui fullscreen`.
    ( vv )         (   )( (        /     \ )      \/(::::)\/
    (")(")_,        "" '---'       \_|_|_/_/        ^^  ^^\>
     lynx          squirrel           cat           dragon
-
- ^ /\_n_/\
- |(  owo  )
- | \_===_/
--+-@[###]\
- ! (_/ \_)
-   knight
 ```
+
+The thirteenth, `knight`, is a cat in armour with a long sword and a mushroom on its head. It is drawn in full colour with braille dots, so it keeps its own colours and a rarity colours its name:
+
+![The knight cat](art/knight.png)
+
+It blinks, raises its sword, and answers clicks itself: hearts, then dizziness if you go on. The largest drawing that fits is used; a band above the prompt leaves room for the small one, without its name. Where there is no room at all, it is a small face like the others. `art/knight.py` paints it.
 
 ## Rarities
 

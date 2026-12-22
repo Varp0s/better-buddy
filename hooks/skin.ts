@@ -93,6 +93,40 @@ export function dressTree(tree: RenderElement, config: Config): RenderElement {
   }) as RenderElement
 }
 
+/**
+ * The buddy's cell with `pet` in place of its sprite and its bubble moved left of it, or
+ * undefined where the cell is not built as this mod knows it.
+ */
+export function replaceSprite(
+  tree: RenderElement,
+  pet: RenderElement,
+  columns: number,
+): RenderElement | undefined {
+  const root = tree as Node
+  if (typeof root.props?.width !== 'number') return undefined
+  let isReplaced = false
+  const children = mapTree(root.children, node => {
+    if (partOf(node)?.kind === 'sprite') {
+      isReplaced = true
+      return pet
+    }
+    const { position, anchor, right } = (node.props ?? {}) as Record<string, unknown>
+    if (position !== 'absolute') return node
+    if (anchor === 'above') {
+      return { ...node, props: { ...node.props, right: columns + (typeof right === 'number' ? right : 0) } }
+    }
+    // The sprite's own Box is cut to the sprite's place: the pet brings its own.
+    if (buddyIn(node as RenderElement, 'sprite')) {
+      isReplaced = true
+      return pet
+    }
+    return node
+  })
+  return isReplaced
+    ? ({ ...root, props: { ...root.props, width: columns }, children } as RenderElement)
+    : undefined
+}
+
 /** The buddy that the tree draws as `kind`, if it does. */
 export function buddyIn(tree: RenderElement, kind: 'sprite' | 'face'): Buddy | undefined {
   let buddy: Buddy | undefined
